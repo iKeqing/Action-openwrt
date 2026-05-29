@@ -1,44 +1,60 @@
-**English** | [中文](https://p3terx.com/archives/build-openwrt-with-github-actions.html)
+# Action-openwrt
 
-# Actions-OpenWrt
+Build custom OpenWrt firmware in the cloud with GitHub Actions.
 
-[![LICENSE](https://img.shields.io/github/license/mashape/apistatus.svg?style=flat-square&label=LICENSE)](https://github.com/P3TERX/Actions-OpenWrt/blob/master/LICENSE)
-![GitHub Stars](https://img.shields.io/github/stars/P3TERX/Actions-OpenWrt.svg?style=flat-square&label=Stars&logo=github)
-![GitHub Forks](https://img.shields.io/github/forks/P3TERX/Actions-OpenWrt.svg?style=flat-square&label=Forks&logo=github)
+This is a fork of [P3TERX/Actions-OpenWrt](https://github.com/P3TERX/Actions-OpenWrt) — a template that compiles OpenWrt from [Lean's LEDE source](https://github.com/coolsnowwolf/lede) inside a GitHub-hosted Ubuntu runner and uploads the resulting firmware as a build artifact (or, optionally, a Release). It removes the need for a local Linux toolchain to build a router image.
 
-A template for building OpenWrt with GitHub Actions
+> Status: this fork is unmodified from upstream. The DIY scripts contain only commented-out examples and no `.config` is committed, so as-is the workflow will build a default LEDE image. Customize the files below before relying on it.
+
+## How it works
+
+Two workflows drive everything:
+
+- **`Build OpenWrt`** (`.github/workflows/build-openwrt.yml`) — clones the source, applies your feeds/config, runs `make`, and uploads firmware. Triggered manually (`workflow_dispatch`) or by a `repository_dispatch` event.
+- **`Update Checker`** (`.github/workflows/update-checker.yml`) — polls the upstream source for new commits and fires a `repository_dispatch` to trigger a fresh build. Scheduled cron is present but commented out; runs manually by default.
+
+Build behavior is controlled by env vars at the top of `build-openwrt.yml`:
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `REPO_URL` | `https://github.com/coolsnowwolf/lede` | Source tree to build |
+| `REPO_BRANCH` | `master` | Source branch |
+| `UPLOAD_FIRMWARE` | `true` | Upload firmware dir as artifact |
+| `UPLOAD_BIN_DIR` | `false` | Upload full `bin/` dir |
+| `UPLOAD_RELEASE` | `false` | Publish a GitHub Release |
+| `UPLOAD_COWTRANSFER` / `UPLOAD_WETRANSFER` | `false` | Mirror to file-transfer services |
+
+## Customization points
+
+- **`.config`** — the OpenWrt build config (device target + selected packages). Generate it locally with `make menuconfig` against the LEDE source, then commit it to the repo root. Not currently present.
+- **`diy-part1.sh`** — runs *before* `feeds update`. Use it to add/uncomment feed sources (e.g. passwall, helloworld).
+- **`diy-part2.sh`** — runs *after* `feeds update`. Use it for tweaks like changing the default LAN IP.
+- **`files/`** (optional) — drop a `files/` dir in the repo root to bake extra files into the firmware rootfs.
 
 ## Usage
 
-- Click the [Use this template](https://github.com/P3TERX/Actions-OpenWrt/generate) button to create a new repository.
-- Generate `.config` files using [Lean's OpenWrt](https://github.com/coolsnowwolf/lede) source code. ( You can change it through environment variables in the workflow file. )
-- Push `.config` file to the GitHub repository.
-- Select `Build OpenWrt` on the Actions page.
-- Click the `Run workflow` button.
-- When the build is complete, click the `Artifacts` button in the upper right corner of the Actions page to download the binaries.
+1. Generate a `.config` against the LEDE source and commit it to the repo root.
+2. Edit `diy-part1.sh` / `diy-part2.sh` for any feed or build customizations.
+3. Go to the **Actions** tab, select **Build OpenWrt**, and click **Run workflow**.
+4. When the run finishes, download the firmware from the **Artifacts** section of the run (or from Releases if `UPLOAD_RELEASE=true`).
 
-## Tips
+Optional secrets:
 
-- It may take a long time to create a `.config` file and build the OpenWrt firmware. Thus, before create repository to build your own firmware, you may check out if others have already built it which meet your needs by simply [search `Actions-Openwrt` in GitHub](https://github.com/search?q=Actions-openwrt).
-- Add some meta info of your built firmware (such as firmware architecture and installed packages) to your repository introduction, this will save others' time.
+- `ACTIONS_TRIGGER_PAT` — PAT used by Update Checker to dispatch the build workflow.
+- `TELEGRAM_CHAT_ID` / `TELEGRAM_BOT_TOKEN` — for the SSH-to-Actions debug step.
 
-## Credits
+## Layout
 
-- [Microsoft Azure](https://azure.microsoft.com)
-- [GitHub Actions](https://github.com/features/actions)
-- [OpenWrt](https://github.com/openwrt/openwrt)
-- [Lean's OpenWrt](https://github.com/coolsnowwolf/lede)
-- [tmate](https://github.com/tmate-io/tmate)
-- [mxschmitt/action-tmate](https://github.com/mxschmitt/action-tmate)
-- [csexton/debugger-action](https://github.com/csexton/debugger-action)
-- [Cowtransfer](https://cowtransfer.com)
-- [WeTransfer](https://wetransfer.com/)
-- [Mikubill/transfer](https://github.com/Mikubill/transfer)
-- [softprops/action-gh-release](https://github.com/softprops/action-gh-release)
-- [ActionsRML/delete-workflow-runs](https://github.com/ActionsRML/delete-workflow-runs)
-- [dev-drprasad/delete-older-releases](https://github.com/dev-drprasad/delete-older-releases)
-- [peter-evans/repository-dispatch](https://github.com/peter-evans/repository-dispatch)
+```
+.
+├── .github/workflows/
+│   ├── build-openwrt.yml     # main build pipeline
+│   └── update-checker.yml    # upstream-source change detector
+├── diy-part1.sh              # pre-feeds customization hook
+├── diy-part2.sh              # post-feeds customization hook
+└── LICENSE
+```
 
 ## License
 
-[MIT](https://github.com/P3TERX/Actions-OpenWrt/blob/main/LICENSE) © [**P3TERX**](https://p3terx.com)
+[MIT](LICENSE) — original work © [P3TERX](https://p3terx.com).
